@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fleet A/C — Driver Triage Checklist</title>
+<style>
+  :root{
+    --navy:#0B2545; --steel:#13315C; --blue:#134074; --accent:#C1440E;
+    --gold:#E8A33D; --light:#EEF2F7; --line:#B8C4D6; --green:#1E6E3C;
+    --grnbg:#E4F0E8; --redbg:#FBE7E2; --amberbg:#FCF1DD; --ink:#1A202C; --gray:#4A5568;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:#DDE4EE;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.5;}
+  .wrap{max-width:900px;margin:0 auto;padding:0 0 60px;}
+  header{background:var(--navy);color:#fff;padding:26px 30px 22px;position:relative;}
+  header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--accent) 0%,var(--accent) 60%,var(--gold) 60%,var(--gold) 100%);}
+  header h1{margin:0;font-size:23px;letter-spacing:.3px;}
+  header .sub{color:var(--gold);font-size:13px;margin-top:5px;font-weight:600;}
+  header .desc{color:#cdd8e6;font-size:12.5px;margin-top:8px;max-width:660px;}
+  .card{background:#fff;margin:18px 22px;border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(11,37,69,.08);}
+  .band{background:var(--steel);color:#fff;padding:11px 18px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:10px;}
+  .band .n{background:var(--accent);width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none;}
+  .card .body{padding:16px 18px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+  .grid .full{grid-column:1/-1;}
+  label.fld{display:block;font-size:11.5px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;}
+  input[type=text],input[type=datetime-local],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff;}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 2px rgba(19,64,116,.15);}
+  #makebadge{margin-top:10px;font-size:12.5px;display:none;background:var(--light);border-left:3px solid var(--accent);padding:8px 12px;border-radius:0 5px 5px 0;color:var(--steel);}
+  #makebadge b{color:var(--navy);}
+  .q{padding:12px 0;border-bottom:1px solid #EDF1F6;}
+  .q:last-child{border-bottom:none;}
+  .q .qtext{font-weight:600;font-size:14.5px;margin-bottom:8px;}
+  .q .qtext .tag{font-size:10.5px;font-weight:700;color:#fff;background:var(--green);padding:1px 7px;border-radius:10px;margin-left:8px;vertical-align:middle;letter-spacing:.3px;}
+  .opts{display:flex;flex-wrap:wrap;gap:8px;}
+  .opts.stack{flex-direction:column;}
+  .opt{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--line);border-radius:6px;padding:8px 11px;cursor:pointer;font-size:13.5px;background:#fbfcfe;transition:all .12s;flex:1 1 auto;min-width:150px;}
+  .opts.stack .opt{min-width:0;}
+  .opt:hover{border-color:var(--blue);background:#f2f6fb;}
+  .opt input{margin-top:2px;accent-color:var(--blue);flex:none;}
+  .opt.sel{border-color:var(--blue);background:#e9f0f9;box-shadow:inset 0 0 0 1px var(--blue);}
+  .opt .hint{display:block;font-size:11.5px;color:var(--gray);margin-top:2px;}
+  .actions{margin:22px 22px 0;display:flex;gap:12px;flex-wrap:wrap;}
+  button{font-family:inherit;font-size:14.5px;font-weight:700;padding:12px 22px;border-radius:7px;border:none;cursor:pointer;transition:all .12s;}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:hover{background:#a5390b;}
+  .btn-ghost{background:#fff;color:var(--navy);border:1.5px solid var(--navy);}
+  .btn-ghost:hover{background:var(--navy);color:#fff;}
+  #result{margin:20px 22px;display:none;}
+  .rband{background:var(--navy);color:#fff;padding:13px 18px;font-weight:700;font-size:16px;border-radius:8px 8px 0 0;}
+  .rbody{background:#fff;border:1px solid var(--line);border-top:none;border-radius:0 0 8px 8px;padding:18px;}
+  .verdict{border-radius:7px;padding:14px 16px;margin-bottom:14px;}
+  .verdict h3{margin:0 0 6px;font-size:15px;}
+  .verdict p{margin:0;font-size:13.5px;}
+  .v-shop{background:var(--redbg);border-left:4px solid var(--accent);}
+  .v-quick{background:var(--grnbg);border-left:4px solid var(--green);}
+  .v-info{background:var(--amberbg);border-left:4px solid var(--gold);}
+  .rsec{margin-bottom:14px;}
+  .rsec h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--blue);}
+  .rsec ul{margin:0;padding-left:20px;font-size:13.5px;}
+  .rsec li{margin-bottom:4px;}
+  .summary-box{background:#F7F9FC;border:1px solid var(--line);border-radius:6px;padding:14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;color:#2A2A2A;max-height:340px;overflow:auto;}
+  .foot{color:var(--gray);font-size:11.5px;padding:6px 24px 0;text-align:center;}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:11px;margin-left:8px;}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 20px;border-radius:8px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;}
+  .toast.show{opacity:1;}
+  @media(max-width:640px){.grid{grid-template-columns:1fr;}.card,.actions,#result{margin-left:12px;margin-right:12px;}}
+  @media print{
+    body{background:#fff;}
+    .actions,.foot,header .desc{display:none;}
+    .card,#result{box-shadow:none;break-inside:avoid;}
+    .opt:not(.sel){display:none;}
+    .opt.sel{background:#fff;box-shadow:none;border-color:#333;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Fleet A/C — Driver Triage Checklist</h1>
+    <div class="sub">Freightliner Cascadia '20–'24 &nbsp;·&nbsp; Kenworth T680 '23 &nbsp;·&nbsp; Western Star 49X '23</div>
+    <div class="desc">Walk the driver through this on the phone or radio. Pick the truck up top, tap the driver's answers, and the triage summary tells you the likely problem area, whether it needs a bay, and what to prep — with the right diagnostic software and bunk-system notes for that make. <b>No tools required from the driver.</b></div>
+  </header>
+
+  <!-- INTAKE -->
+  <div class="card">
+    <div class="band"><span class="n">i</span>Truck &amp; Call Info</div>
+    <div class="body">
+      <div class="grid">
+        <div class="full"><label class="fld">Make / Model</label>
+          <select id="make" onchange="onMake()">
+            <option value="">— Select the truck —</option>
+            <option value="cascadia">Freightliner Cascadia (2020–2024)</option>
+            <option value="t680">Kenworth T680 (2023)</option>
+            <option value="star49x">Western Star 49X (2023)</option>
+          </select>
+          <div id="makebadge"></div>
+        </div>
+        <div><label class="fld">Unit #</label><input type="text" id="unit" placeholder="e.g. 4471"></div>
+        <div><label class="fld">Date / Time</label><input type="datetime-local" id="dt"></div>
+        <div><label class="fld">Location / Route</label><input type="text" id="loc" placeholder="City / yard / mile marker"></div>
+        <div><label class="fld">Driver Name</label><input type="text" id="driver" placeholder="Driver"></div>
+        <div><label class="fld">Fleet Contact (you)</label><input type="text" id="contact" placeholder="Your name"></div>
+        <div><label class="fld">Odometer (optional)</label><input type="text" id="odo" placeholder="mi"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUESTIONS -->
+  <div class="card">
+    <div class="band"><span class="n">1</span>The Complaint &amp; Basic Checks <span style="font-weight:400;font-size:11.5px;opacity:.85;">— ask the driver, tap their answer</span></div>
+    <div class="body" id="questions"></div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-primary" onclick="generate()">Generate Triage Summary ▾</button>
+    <button class="btn-ghost" onclick="resetForm()">Clear</button>
+  </div>
+
+  <!-- RESULT -->
+  <div id="result">
+    <div class="rband">Triage Summary &amp; Recommended Action</div>
+    <div class="rbody">
+      <div id="verdict"></div>
+      <div class="rsec"><h4>Likely Problem Area</h4><ul id="r-cause"></ul></div>
+      <div class="rsec"><h4>What We Need To Do / Prep</h4><ul id="r-action"></ul></div>
+      <div class="rsec"><h4>Copy Into The Work Order</h4>
+        <div class="summary-box" id="r-text"></div>
+      </div>
+      <div class="actions" style="margin:14px 0 0;">
+        <button class="btn-primary" onclick="copyText()">Copy Summary</button>
+        <button class="btn-ghost" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">For first-line triage only. Refrigerant work requires EPA 608 certification. Always confirm refrigerant type on the under-hood label &amp; follow the make's OEM service manual before repair.</div>
+</div>
+<div class="toast" id="toast">Copied to clipboard</div>
+
+<script>
+// ---------- Make-specific data ----------
+const MAKES = {
+  cascadia:{ name:"Freightliner Cascadia (2020–2024)", tool:"DiagnosticLink",
+    bunk:"the ParkSmart / Bergstrom NITE-type battery no-idle bunk A/C (separate from the dash system)",
+    note:"Daimler truck — codes/actuator recalibration via DiagnosticLink. Refrigerant is R-134a or R-1234yf depending on build; confirm on the under-hood label." },
+  t680:{ name:"Kenworth T680 (2023)", tool:"PACCAR ESA (Electronic Service Analyst)",
+    bunk:"the Bergstrom NITE-type battery no-idle bunk A/C (separate from the dash system)",
+    note:"PACCAR truck — pull codes / do HVAC work with PACCAR ESA. Compressor is the PACCAR F69 series. Confirm refrigerant type (R-134a or R-1234yf) on the under-hood label." },
+  star49x:{ name:"Western Star 49X (2023)", tool:"DiagnosticLink",
+    bunk:"the ParkSmart / Bergstrom NITE-type battery no-idle bunk A/C (separate from the dash system)",
+    note:"Daimler (DTNA) truck — codes/actuator recalibration via DiagnosticLink, same family as the Cascadia. Confirm refrigerant type on the under-hood label." },
+};
+const GENERIC = { name:"(make not selected)", tool:"the make's OEM service software (DiagnosticLink for Freightliner/Western Star, PACCAR ESA for Kenworth)",
+  bunk:"the battery-powered no-idle bunk A/C (separate from the dash system)",
+  note:"Select the make/model up top for make-specific diagnostic-tool and bunk-system guidance." };
+function M(){ return MAKES[state.make] || GENERIC; }
+
+function onMake(){
+  state.make=document.getElementById("make").value;
+  const b=document.getElementById("makebadge");
+  if(state.make){ b.style.display="block"; b.innerHTML=`<b>${M().name}:</b> ${M().note}`; }
+  else b.style.display="none";
+}
+
+// ---------- Question definitions ----------
+const QUESTIONS = [
+  { id:"complaint", type:"radio", tag:"MAIN",
+    text:"What's the main problem the driver is describing?",
+    stack:true,
+    opts:[
+      {v:"warm", l:"Warm air, but air is blowing fine", h:"Good airflow at the vents, just not cold"},
+      {v:"weakair", l:"Weak airflow at every fan speed", h:"Little air comes out even on high"},
+      {v:"noair", l:"No air at all from the vents", h:"Fan does nothing"},
+      {v:"intermittent", l:"Cold then warms up / comes and goes", h:"Cools for a while then quits, or cuts in and out"},
+      {v:"onetemp", l:"Stuck on one temp — won't change hot/cold", h:"Or one side warm / one side cold"},
+      {v:"smell", l:"Bad smell or water inside the cab", h:"Musty odor / wet floor"},
+      {v:"noise", l:"Noise when the A/C turns on", h:"Squeal, rattle, hiss, grinding"},
+      {v:"bunk", l:"It's the sleeper / bunk A/C (not the dash)", h:"No-idle bunk system complaint"},
+    ]},
+  { id:"settings", type:"check", tag:"DO FIRST",
+    text:"Have the driver set these and confirm each — check the ones that are now TRUE:",
+    opts:[
+      {v:"acon", l:"A/C (snowflake) button ON"},
+      {v:"cold", l:"Temp set to full COLD"},
+      {v:"fanhi", l:"Fan on HIGH"},
+      {v:"recirc", l:"RECIRC (recirculation) ON"},
+      {v:"vents", l:"Mode set to dash/face vents"},
+      {v:"waited", l:"Ran 5–10 min, windows cracked to dump heat"},
+    ]},
+  { id:"clutch", type:"radio", tag:"LISTEN",
+    text:"With A/C on, does the driver hear the compressor 'click' in / a slight idle change?",
+    opts:[
+      {v:"yes", l:"Yes — clicks on"},
+      {v:"no", l:"No — silent"},
+      {v:"unsure", l:"Can't tell"},
+    ]},
+  { id:"airflow", type:"radio", tag:"FEEL",
+    text:"How strong is the air at the vents?",
+    opts:[
+      {v:"strong", l:"Strong"},
+      {v:"weak", l:"Weak"},
+      {v:"none", l:"None"},
+    ]},
+  { id:"condenser", type:"radio", tag:"LOOK",
+    text:"Front grille / condenser (in front of radiator) — packed with bugs, plastic, or mud?",
+    opts:[
+      {v:"blocked", l:"Yes, it's packed"},
+      {v:"clear", l:"Looks clear"},
+      {v:"nocheck", l:"Couldn't check"},
+    ]},
+  { id:"noise", type:"radio", tag:"LISTEN",
+    text:"Any noise when the A/C engages?",
+    opts:[
+      {v:"none", l:"None"},
+      {v:"squeal", l:"Squeal (belt)"},
+      {v:"rattle", l:"Rattle / knock"},
+      {v:"hiss", l:"Hiss / gurgle"},
+      {v:"grind", l:"Grinding at the pump"},
+    ]},
+  { id:"water", type:"radio", tag:"LOOK",
+    text:"Water INSIDE on the cab floor? (water dripping under the truck is normal)",
+    opts:[
+      {v:"inside", l:"Yes — inside on floor"},
+      {v:"under", l:"Only under the truck / none"},
+    ]},
+  { id:"dash", type:"radio", tag:"DASH",
+    text:"Any A/C or HVAC warning / message on the dash?",
+    opts:[
+      {v:"yes", l:"Yes (note it below)"},
+      {v:"no", l:"No"},
+    ]},
+  { id:"filter", type:"radio", tag:"HISTORY",
+    text:"Cabin air filter — changed recently?",
+    opts:[
+      {v:"recent", l:"Yes, recently"},
+      {v:"old", l:"No / overdue"},
+      {v:"unknown", l:"Unknown"},
+    ]},
+  { id:"notes", type:"textarea", tag:"NOTES",
+    text:"Anything else the driver said (dash message text, when it started, etc.)",
+    opts:[] },
+];
+
+const state = {};
+
+// ---------- Render ----------
+const qEl = document.getElementById("questions");
+QUESTIONS.forEach(q=>{
+  const wrap=document.createElement("div");wrap.className="q";
+  const t=document.createElement("div");t.className="qtext";
+  t.innerHTML=q.text+(q.tag?` <span class="tag">${q.tag}</span>`:"");
+  wrap.appendChild(t);
+  if(q.type==="textarea"){
+    const ta=document.createElement("textarea");ta.rows=2;ta.id="q_"+q.id;
+    ta.oninput=()=>state[q.id]=ta.value;
+    wrap.appendChild(ta);
+  } else {
+    const box=document.createElement("div");box.className="opts"+(q.stack?" stack":"");
+    q.opts.forEach(o=>{
+      const lab=document.createElement("label");lab.className="opt";
+      const inp=document.createElement("input");
+      inp.type=q.type==="check"?"checkbox":"radio";inp.name=q.id;inp.value=o.v;
+      inp.onchange=()=>{
+        if(q.type==="check"){
+          state[q.id]=state[q.id]||[];
+          if(inp.checked)state[q.id].push(o.v);else state[q.id]=state[q.id].filter(x=>x!==o.v);
+        } else { state[q.id]=o.v; }
+        [...box.children].forEach(c=>{
+          const i=c.querySelector("input");c.classList.toggle("sel",i.checked);
+        });
+      };
+      const span=document.createElement("span");
+      span.innerHTML=o.l+(o.h?`<span class="hint">${o.h}</span>`:"");
+      lab.appendChild(inp);lab.appendChild(span);box.appendChild(lab);
+    });
+    wrap.appendChild(box);
+  }
+  qEl.appendChild(wrap);
+});
+
+// default datetime
+(function(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());document.getElementById("dt").value=d.toISOString().slice(0,16);})();
+
+// ---------- Triage logic ----------
+function triage(){
+  const c=state.complaint, cause=[], action=[];
+  const mk=M();
+  let level="info", headline="", sub="";
+
+  const settingsDone=(state.settings||[]).length>=5;
+  if(!settingsDone && c && c!=="bunk"){
+    cause.push("Basic settings may not all be set yet — confirm A/C on, full cold, high fan, recirc, vent mode, and 5–10 min run time before treating this as a fault.");
+  }
+
+  switch(c){
+    case "warm":
+      level="shop";headline="Likely refrigerant / cooling-side issue — plan a bay visit with gauges";
+      sub="Air moves fine but isn't cold. That points at charge, compressor engagement, condenser airflow, or a blend-door stuck warm.";
+      cause.push("Most common: LOW refrigerant charge (a leak) — needs gauge check + leak detection, not a blind top-off.");
+      if(state.clutch==="no")cause.push("Compressor is NOT clicking on — could be low-charge lockout, a pressure sensor/switch, clutch, or a fuse/relay.");
+      if(state.condenser==="blocked")cause.push("Condenser is packed — restricted airflow spikes head pressure and kills cooling. Clean it first, it may be the whole fix.");
+      action.push("Schedule a bay slot; have the manifold gauge set and leak detector (electronic/UV) ready.");
+      action.push("Confirm refrigerant TYPE on the under-hood label before recovering/charging (R-134a vs R-1234yf — do not mix).");
+      if(state.condenser==="blocked")action.push("Clean the condenser and re-test before deeper diagnosis.");
+      break;
+    case "weakair":
+      level="shop";headline="Airflow-side issue — often the cheap stuff first";
+      sub="Little air at every fan speed points at the cabin filter or the blower, not the refrigerant.";
+      cause.push("Plugged cabin air filter is the #1 cause — check/replace first.");
+      cause.push("If filter's clean: blower motor or its resistor/module, or a blower circuit fault.");
+      action.push("Have a cabin air filter on hand; inspect the blower and resistor/module if the filter is good.");
+      if(state.filter==="old"||state.filter==="unknown")action.push("Filter is old/unknown — start there, it's a quick win.");
+      break;
+    case "noair":
+      level="shop";headline="Blower not moving air — electrical / blower fault";
+      sub="No air at all is a blower motor, resistor/module, fuse, or control-head problem.";
+      cause.push("Check blower fuse first, then blower motor and its resistor/module and control head.");
+      action.push("Bay diagnosis on the blower circuit; check fuses/relays and the HVAC control head.");
+      break;
+    case "intermittent":
+      level="shop";headline="Cuts in and out — charge or pressure-switch, gauges needed";
+      sub="Cold-then-warm / short-cycling usually means low charge or a faulty pressure switch (sometimes overcharge).";
+      cause.push("Low refrigerant causing the clutch to short-cycle — leak test + recover/recharge to exact weight.");
+      cause.push("Faulty A/C pressure sensor/switch can cause the same on/off behavior.");
+      cause.push("Overcharge can also short-cycle — recover and weigh in the correct charge rather than guessing.");
+      action.push("Gauge it, leak-test, and recover to a known-correct charge weight. Test the pressure sensor/switch.");
+      break;
+    case "onetemp":
+      level="shop";headline="Blend-door / control issue — NOT the refrigerant side";
+      sub="Stuck on one temperature (or split hot/cold) is almost always a blend-door actuator or a calibration fault.";
+      cause.push("Blend-door actuator failed or the door is binding; or the HVAC actuators need recalibration.");
+      cause.push("Listen for a repeating click behind the dash — classic failing/obstructed actuator.");
+      action.push(`Plan an HVAC actuator recalibration (via ${mk.tool}) and inspect/replace the blend-door actuator.`);
+      break;
+    case "smell":
+      level="quick";headline="Evaporator / drain — usually a clean-and-clear, not a bay-buster";
+      sub="Musty smell = growth on a damp evaporator. Water inside = plugged evaporator drain.";
+      cause.push("Musty odor: biological growth on the evaporator — clean, treat, and dry it out.");
+      if(state.water==="inside")cause.push("Water on the floor: plugged/kinked evaporator drain tube — clear it so it weeps OUTSIDE the cab.");
+      action.push("Clean/treat the evaporator; clear the drain; recommend a blower dry-down at shutdown to prevent recurrence.");
+      break;
+    case "noise":
+      level="shop";headline="Noise on engage — pin down the sound";
+      sub="The type of noise points straight at the part.";
+      if(state.noise==="squeal")cause.push("Squeal = loose/glazed belt or a failing tensioner. Inspect and replace as needed.");
+      else if(state.noise==="rattle")cause.push("Rattle/knock = clutch, mounting bracket, or heat shield. Check bolts and clutch bearing.");
+      else if(state.noise==="hiss")cause.push("Hiss/gurgle = refrigerant leak or low charge. Leak-detect immediately — do not ignore.");
+      else if(state.noise==="grind")cause.push("Grinding at the pump = failing compressor bearing. Plan compressor replacement and FLUSH the system on failure.");
+      else cause.push("Noise reported but type not captured — have the driver describe it (squeal/rattle/hiss/grind) to narrow it down.");
+      action.push("Bring it in for inspection of the belt/tensioner, clutch, and compressor; leak-test if any hiss.");
+      break;
+    case "bunk":
+      level="info";headline="Sleeper / no-idle bunk A/C — separate system";
+      sub=`This is ${mk.bunk}. It MAINTAINS a cooled bunk — it won't pull a hot bunk down with the engine off.`;
+      cause.push("Set expectations: driver must precondition with the engine running and keep the bunk curtain closed.");
+      cause.push("Most common root cause: weak/discharged auxiliary AGM batteries or a charging/isolation fault (runs then quits).");
+      cause.push("Also check the bunk unit's pressure switch, refrigerant charge, 12V compressor, and condenser fan.");
+      action.push("Load-test the AGM bank and check the charging/isolation path; then check the bunk unit's charge and pressure switch.");
+      break;
+    default:
+      headline="Pick the main complaint to generate a recommendation";
+      sub="Select what the driver is describing in question 1.";
+  }
+
+  // cross-cutting flags
+  if(state.dash==="yes")action.push(`Dash A/C/HVAC message present — pull codes with ${mk.tool}; diagnose the circuit, not just the code.`);
+  if(c && c!=="bunk" && c!=="smell" && !settingsDone)action.push("Re-confirm the basic settings/run-time with the driver first — it rules out a false alarm before the truck comes in.");
+  if(!state.make && c)action.push("Heads-up: no make/model selected — pick it up top so the right service software and bunk-system notes show here.");
+
+  return {level, headline, sub, cause, action, settingsDone, mk};
+}
+
+// ---------- Generate output ----------
+function fmtOpt(qid,val){
+  const q=QUESTIONS.find(x=>x.id===qid);if(!q)return val;
+  const o=q.opts.find(x=>x.v===val);return o?o.l:val;
+}
+function generate(){
+  const t=triage();
+  const res=document.getElementById("result");
+  const v=document.getElementById("verdict");
+  const cls=t.level==="shop"?"v-shop":t.level==="quick"?"v-quick":"v-info";
+  const badge=t.level==="shop"?"NEEDS A BAY":t.level==="quick"?"LIKELY QUICK FIX":"INFO / EXPECTATION";
+  const badgeColor=t.level==="shop"?"var(--accent)":t.level==="quick"?"var(--green)":"var(--gold)";
+  v.className="verdict "+cls;
+  v.innerHTML=`<h3>${t.headline} <span class="pill" style="background:${badgeColor};color:#fff;">${badge}</span></h3><p>${t.sub}</p>`;
+
+  const ul=(id,arr)=>{const e=document.getElementById(id);e.innerHTML=arr.length?arr.map(x=>`<li>${x}</li>`).join(""):"<li>—</li>";};
+  ul("r-cause",t.cause);
+  ul("r-action",t.action);
+
+  // build copy text
+  const g=id=>document.getElementById(id).value||"—";
+  const answered=q=>{
+    if(q.type==="textarea")return state[q.id]||"—";
+    if(q.type==="check")return (state[q.id]||[]).map(v=>fmtOpt(q.id,v)).join(", ")||"— none confirmed";
+    return state[q.id]?fmtOpt(q.id,state[q.id]):"—";
+  };
+  let txt="";
+  txt+="FLEET A/C — DRIVER TRIAGE\n";
+  txt+="=========================\n";
+  txt+=`Truck: ${t.mk.name}\n`;
+  txt+=`Unit #: ${g("unit")}    Odometer: ${g("odo")}\n`;
+  txt+=`Date/Time: ${g("dt").replace("T"," ")}\n`;
+  txt+=`Driver: ${g("driver")}    Fleet contact: ${g("contact")}\n`;
+  txt+=`Location: ${g("loc")}\n\n`;
+  txt+="DRIVER ANSWERS\n--------------\n";
+  QUESTIONS.forEach(q=>{txt+=`- ${q.text}\n    ${answered(q)}\n`;});
+  txt+="\nTRIAGE\n------\n";
+  txt+=`[${t.level==="shop"?"NEEDS A BAY":t.level==="quick"?"LIKELY QUICK FIX":"INFO"}] ${t.headline}\n${t.sub}\n\n`;
+  txt+="Likely problem area:\n";t.cause.forEach(x=>txt+="  * "+x.replace(/<[^>]+>/g,"")+"\n");
+  txt+="\nWhat we need to do / prep:\n";t.action.forEach(x=>txt+="  * "+x.replace(/<[^>]+>/g,"")+"\n");
+  txt+=`\nService software for this make: ${t.mk.tool}\n`;
+  txt+="(First-line triage only. Confirm refrigerant type on under-hood label; refrigerant work needs EPA 608.)";
+
+  document.getElementById("r-text").textContent=txt;
+  res.style.display="block";
+  res.scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function copyText(){
+  const t=document.getElementById("r-text").textContent;
+  navigator.clipboard.writeText(t).then(()=>toast()).catch(()=>{
+    const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();
+    try{document.execCommand("copy");toast();}catch(e){}
+    document.body.removeChild(ta);
+  });
+}
+function toast(){const el=document.getElementById("toast");el.classList.add("show");setTimeout(()=>el.classList.remove("show"),1600);}
+
+function resetForm(){
+  for(const k in state)delete state[k];
+  document.querySelectorAll("#questions input").forEach(i=>i.checked=false);
+  document.querySelectorAll("#questions .opt").forEach(o=>o.classList.remove("sel"));
+  document.querySelectorAll("#questions textarea").forEach(t=>t.value="");
+  document.querySelectorAll(".card input[type=text],.card select").forEach(i=>i.value="");
+  document.getElementById("makebadge").style.display="none";
+  document.getElementById("result").style.display="none";
+}
+</script>
+</body>
+</html>
