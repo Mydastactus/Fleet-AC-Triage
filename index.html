@@ -36,6 +36,7 @@
   .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
   .grid .full{grid-column:1/-1;}
   label.fld{display:block;font-size:11.5px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;}
+  .fhelp{font-size:10px;color:var(--gray);margin-top:3px;line-height:1.3;}
   input[type=text],input[type=number],input[type=datetime-local],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff;}
   input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 2px rgba(19,64,116,.15);}
   #makebadge{margin-top:10px;font-size:12.5px;display:none;background:var(--light);border-left:3px solid var(--accent);padding:8px 12px;border-radius:0 5px 5px 0;color:var(--steel);}
@@ -70,6 +71,8 @@
   .v-info{background:var(--amberbg);border-left:4px solid var(--gold);}
   .safety{background:#7a1010;color:#fff;border-radius:7px;padding:12px 15px;margin-bottom:12px;font-size:13.5px;font-weight:600;display:none;}
   .safety b{color:var(--gold);}
+  .sensorflag{background:var(--ambbg,#FCF1DD);color:#6b5310;border-left:4px solid var(--gold);border-radius:7px;padding:11px 14px;margin-bottom:12px;font-size:13px;font-weight:600;display:none;}
+  .sensorflag b{color:var(--navy);}
   .rsec{margin-bottom:14px;}
   .rsec h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--blue);}
   .rsec ul{margin:0;padding-left:20px;font-size:13.5px;}
@@ -147,7 +150,8 @@
           </div>
           <div><label class="fld">Unit #</label><input type="text" id="unit" placeholder="e.g. 4471"></div>
           <div><label class="fld">Engine</label><select id="engine"><option value="">— select make first —</option></select></div>
-          <div><label class="fld">Ambient Temp (°F)</label><input type="number" id="ambient" placeholder="e.g. 98"></div>
+          <div><label class="fld">Outside Temp — ACTUAL (°F)</label><input type="number" id="ambient" placeholder="e.g. 98"><div class="fhelp">Real temp outside — driver's phone weather or a solid guess.</div></div>
+          <div><label class="fld">Dash Says Outside (°F)</label><input type="number" id="dashtemp" placeholder="e.g. 75"><div class="fhelp">Have the driver read the outside-temp number on the dash. If it's way off from actual, the ambient sensor may be bad.</div></div>
           <div class="full"><label class="fld">VIN (helps the shop pull exact specs)</label><input type="text" id="vin" placeholder="17-digit VIN"></div>
           <div><label class="fld">Date / Time</label><input type="datetime-local" id="dt"></div>
           <div><label class="fld">Odometer</label><input type="text" id="odo" placeholder="mi"></div>
@@ -172,6 +176,7 @@
       <div class="rband">Triage Summary &amp; Recommended Action</div>
       <div class="rbody">
         <div class="safety" id="safety"></div>
+        <div class="sensorflag" id="sensorflag"></div>
         <div id="verdict"></div>
         <div class="rsec"><h4>Likely Problem Area</h4><ul id="r-cause"></ul></div>
         <div class="rsec"><h4>What We Need To Do / Prep</h4><ul id="r-action"></ul></div>
@@ -227,6 +232,7 @@
           <li><b>Codes.</b> Pull codes — A/C clutch circuit (e.g. SPN 524033) and pressure-sensor faults (e.g. SPN 522510) point to the circuit. <b>Diagnose the circuit, not the code</b> — most of these are a corroded pin or chafed wire, not a bad part.</li>
           <li><b>By design.</b> The ECU deliberately drops the compressor under <b>high engine load (WOT)</b> and <b>high coolant temp</b>. Clutch cycling out under a hard pull isn't a fault.</li>
         </ol>
+        <div class="note"><b>Ambient / OAT sensor cross-check.</b> Compare the <b>dash outside-air temp to the real temp</b>. A sensor reading LOW can make automatic climate control think it's too cold and <b>lock the compressor out</b> — a no-cool with a perfectly healthy refrigerant loop. Verify the OAT value in live data (DiagnosticLink or PACCAR ESA) and inspect the sensor &amp; connector (mounted out front, behind the bumper/grille). Note: heat-soak when parked can read high — verify while rolling.</div>
       </div>
     </div>
 
@@ -438,7 +444,8 @@ QUESTIONS.forEach(q=>{
 function triage(){
   const c=state.complaint, cause=[], action=[]; const mk=M();
   const amb=parseFloat(document.getElementById("ambient").value);
-  let level="info", headline="", sub="", safety="";
+  const dashT=parseFloat(document.getElementById("dashtemp").value);
+  let level="info", headline="", sub="", safety="", sensorMsg="";
   const settingsDone=(state.settings||[]).length>=5;
   const noCool = (c==="warm"||c==="weakair"||c==="noair"||c==="intermittent");
 
@@ -527,7 +534,22 @@ function triage(){
     safety=`HEAT-SAFETY: cab isn't cooling and it's ${amb}°F out. Treat as same-day — consider not dispatching into extreme heat until it's resolved. Driver heat stress is a real hazard.`;
     if(level==="info")level="shop";
   }
-  return {level, headline, sub, cause, action, settingsDone, mk, safety, amb};
+
+  // Ambient / outside-air-temp (OAT) sensor cross-check
+  if(!isNaN(amb) && !isNaN(dashT)){
+    const diff=Math.abs(dashT-amb);
+    if(diff>=10){
+      const low=(amb-dashT)>=10;
+      sensorMsg=`Dash shows ${dashT}°F outside but it's actually about ${amb}°F — a ${diff}° gap points at a faulty ambient / outside-air-temp (OAT) sensor. `
+        + (low
+            ? "Reading too LOW is the bad one: the climate control can think it's too cold and lock the A/C compressor out — the truck won't cool even though it's hot, with nothing wrong in the refrigerant loop."
+            : "A wrong ambient reading can throw off the automatic climate control.")
+        + " Heads-up: parked in the sun the dash can read high from heat soak — have the driver roll a few minutes and recheck before condemning it.";
+      action.push(`Have the shop verify the ambient/OAT sensor in ${mk.tool} live data and inspect the sensor & connector — a bad ambient reading can cause a no-cool with a healthy A/C system.`);
+      if(noCool && level==="info") level="shop";
+    }
+  }
+  return {level, headline, sub, cause, action, settingsDone, mk, safety, amb, dashT, sensorMsg};
 }
 
 function fmtOpt(qid,val){const q=QUESTIONS.find(x=>x.id===qid);if(!q)return val;const o=q.opts.find(x=>x.v===val);return o?o.l:val;}
@@ -535,6 +557,8 @@ function generate(){
   const t=triage();
   const res=document.getElementById("result"), v=document.getElementById("verdict"), sf=document.getElementById("safety");
   if(t.safety){sf.style.display="block";sf.innerHTML="⚠ "+t.safety;} else sf.style.display="none";
+  const snf=document.getElementById("sensorflag");
+  if(t.sensorMsg){snf.style.display="block";snf.innerHTML="🌡 <b>Ambient sensor check:</b> "+t.sensorMsg;} else snf.style.display="none";
   const cls=t.level==="shop"?"v-shop":t.level==="quick"?"v-quick":"v-info";
   const badge=t.level==="shop"?"NEEDS A BAY":t.level==="quick"?"LIKELY QUICK FIX":"INFO / EXPECTATION";
   const bc=t.level==="shop"?"var(--accent)":t.level==="quick"?"var(--green)":"var(--gold)";
@@ -551,9 +575,11 @@ function generate(){
   };
   let txt="FLEET A/C — DRIVER TRIAGE\n=========================\n";
   txt+=`Truck: ${t.mk.name}\nEngine: ${g("engine")}    VIN: ${g("vin")}\n`;
-  txt+=`Unit #: ${g("unit")}    Odometer: ${g("odo")}    Ambient: ${g("ambient")}°F\n`;
+  txt+=`Unit #: ${g("unit")}    Odometer: ${g("odo")}\n`;
+  txt+=`Outside temp — ACTUAL: ${g("ambient")}°F    Dash reads: ${g("dashtemp")}°F\n`;
   txt+=`Date/Time: ${g("dt").replace("T"," ")}\nDriver: ${g("driver")}    Fleet contact: ${g("contact")}\nLocation: ${g("loc")}\n\n`;
   if(t.safety)txt+=`*** ${t.safety} ***\n\n`;
+  if(t.sensorMsg)txt+=`*** AMBIENT SENSOR FLAG: ${t.sensorMsg} ***\n\n`;
   txt+="DRIVER ANSWERS\n--------------\n";
   QUESTIONS.forEach(q=>{txt+=`- ${q.text}\n    ${answered(q)}\n`;});
   txt+="\nTRIAGE\n------\n";
@@ -575,13 +601,15 @@ function generate(){
       <div class="m">${t.mk.name} &nbsp;&middot;&nbsp; Unit ${g("unit")} &nbsp;&middot;&nbsp; ${g("dt").replace("T"," ")}</div></div>
     <div class="pr-body">
       ${t.safety?`<div class="safety">&#9888; ${t.safety}</div>`:""}
+      ${t.sensorMsg?`<div class="safety" style="background:#8a6d1f;">&#127777; AMBIENT SENSOR: ${t.sensorMsg}</div>`:""}
       <h3>Unit Specifics</h3>
       <table class="spec">
         ${row("Make/Model",t.mk.name,"Unit #",g("unit"))}
         ${row("Engine",g("engine"),"VIN",g("vin"))}
-        ${row("Ambient",g("ambient")==="—"?"—":g("ambient")+"&deg;F","Odometer",g("odo"))}
-        ${row("Location",g("loc"),"Date/Time",g("dt").replace("T"," "))}
-        ${row("Driver",g("driver"),"Fleet contact",g("contact"))}
+        ${row("Outside — actual",g("ambient")==="—"?"—":g("ambient")+"&deg;F","Dash reads",g("dashtemp")==="—"?"—":g("dashtemp")+"&deg;F")}
+        ${row("Odometer",g("odo"),"Location",g("loc"))}
+        ${row("Date/Time",g("dt").replace("T"," "),"Driver",g("driver"))}
+        ${row("Fleet contact",g("contact"),"","")}
       </table>
       <h3>Diagnosis</h3>
       <div class="verd">${t.headline} <span class="badge" style="background:${badgeCol}">${badgeTxt}</span></div>
