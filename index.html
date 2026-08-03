@@ -89,10 +89,31 @@
   ol.steps{margin:4px 0 10px;padding-left:20px;font-size:13.3px;}
   ol.steps li{margin-bottom:5px;}
   @media(max-width:640px){.grid{grid-template-columns:1fr;}.card,.actions,#result,.tabs{margin-left:12px;margin-right:12px;}table.tt{font-size:11.8px;}}
+  /* ---- Clean print report: ONLY this prints (unit specifics + diagnosis) ---- */
+  #printReport{display:none;color:#1A202C;font-family:Helvetica,Arial,sans-serif;}
+  #printReport .pr-head{background:#0B2545;color:#fff;padding:16px 20px;border-bottom:4px solid #C1440E;}
+  #printReport .pr-head h2{margin:0;font-size:19px;letter-spacing:.3px;}
+  #printReport .pr-head .m{color:#E8A33D;font-size:12px;margin-top:4px;font-weight:bold;}
+  #printReport .pr-body{padding:16px 20px;}
+  #printReport h3{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:#134074;border-bottom:1.5px solid #B8C4D6;padding-bottom:3px;margin:16px 0 8px;}
+  #printReport table.spec{width:100%;border-collapse:collapse;font-size:12px;}
+  #printReport table.spec td{padding:5px 9px;border:1px solid #B8C4D6;vertical-align:top;}
+  #printReport table.spec td.k{background:#EEF2F7;font-weight:bold;width:15%;color:#13315C;}
+  #printReport .badge{display:inline-block;padding:2px 11px;border-radius:11px;color:#fff;font-size:11px;font-weight:bold;vertical-align:middle;}
+  #printReport .verd{font-size:14.5px;font-weight:bold;margin:2px 0 6px;color:#0B2545;}
+  #printReport .sub{font-size:12px;margin-bottom:8px;color:#4A5568;}
+  #printReport .lbl{font-size:11px;font-weight:bold;color:#134074;letter-spacing:.4px;}
+  #printReport .safety{background:#7a1010;color:#fff;padding:9px 13px;border-radius:5px;font-weight:bold;font-size:12px;margin-bottom:12px;}
+  #printReport ul{margin:4px 0 10px;padding-left:18px;font-size:12.5px;}
+  #printReport li{margin-bottom:3px;}
+  #printReport .symp{font-size:11px;line-height:1.65;color:#2A2A2A;}
+  #printReport .foot{font-size:9.5px;color:#4A5568;border-top:1px solid #B8C4D6;margin-top:16px;padding-top:7px;}
   @media print{
-    body{background:#fff;} .tabs,.actions,.foot,header .desc{display:none;}
-    .view{display:block!important;} .card,#result{box-shadow:none;break-inside:avoid;}
-    .opt:not(.sel){display:none;} .opt.sel{background:#fff;box-shadow:none;border-color:#333;}
+    html,body{background:#fff!important;}
+    .wrap{display:none!important;} .toast{display:none!important;}
+    #printReport{display:block!important;background:#fff;}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    @page{margin:0.55in;}
   }
 </style>
 </head>
@@ -275,6 +296,7 @@
 
   <div class="foot" id="foot1">First-line triage only. Refrigerant work requires EPA 608. Confirm refrigerant type on the under-hood label &amp; follow the OEM service manual before repair.</div>
 </div>
+<div id="printReport"></div>
 <div class="toast" id="toast">Copied to clipboard</div>
 
 <script>
@@ -381,6 +403,7 @@ const QUESTIONS = [
     text:"Anything else (dash message text, etc.)", opts:[] },
 ];
 
+const prShort={complaint:"Problem",settings:"Settings set",speed:"Driving vs idle",clutch:"Compressor click",defrost:"Defrost test",airflow:"Airflow",condenser:"Condenser",noise:"Noise",water:"Water inside",dash:"Dash warning",onset:"Onset",filter:"Cabin filter"};
 const state = {};
 const qEl = document.getElementById("questions");
 QUESTIONS.forEach(q=>{
@@ -539,6 +562,38 @@ function generate(){
   txt+="\nWhat we need to do / prep:\n";t.action.forEach(x=>txt+="  * "+x.replace(/<[^>]+>/g,"")+"\n");
   txt+=`\nService software: ${t.mk.tool}\nRefrigerant: R-134a (confirm on under-hood label). Refrigerant work needs EPA 608.`;
   document.getElementById("r-text").textContent=txt;
+
+  // ---- Clean print report (ONLY this prints): unit specifics + diagnosis ----
+  const badgeTxt=t.level==="shop"?"NEEDS A BAY":t.level==="quick"?"LIKELY QUICK FIX":"INFO";
+  const badgeCol=t.level==="shop"?"#C1440E":t.level==="quick"?"#1E6E3C":"#B7791F";
+  const li=a=>a.length?a.map(x=>`<li>${x}</li>`).join(""):"<li>—</li>";
+  const row=(k1,v1,k2,v2)=>`<tr><td class="k">${k1}</td><td>${v1||"—"}</td><td class="k">${k2}</td><td>${v2||"—"}</td></tr>`;
+  const symp=QUESTIONS.filter(q=>q.id!=="notes").map(q=>`<b>${prShort[q.id]}:</b> ${answered(q)}`).join(" &nbsp;&bull;&nbsp; ");
+  const notes=(state.notes||"").trim();
+  document.getElementById("printReport").innerHTML=`
+    <div class="pr-head"><h2>A/C Triage Report</h2>
+      <div class="m">${t.mk.name} &nbsp;&middot;&nbsp; Unit ${g("unit")} &nbsp;&middot;&nbsp; ${g("dt").replace("T"," ")}</div></div>
+    <div class="pr-body">
+      ${t.safety?`<div class="safety">&#9888; ${t.safety}</div>`:""}
+      <h3>Unit Specifics</h3>
+      <table class="spec">
+        ${row("Make/Model",t.mk.name,"Unit #",g("unit"))}
+        ${row("Engine",g("engine"),"VIN",g("vin"))}
+        ${row("Ambient",g("ambient")==="—"?"—":g("ambient")+"&deg;F","Odometer",g("odo"))}
+        ${row("Location",g("loc"),"Date/Time",g("dt").replace("T"," "))}
+        ${row("Driver",g("driver"),"Fleet contact",g("contact"))}
+      </table>
+      <h3>Diagnosis</h3>
+      <div class="verd">${t.headline} <span class="badge" style="background:${badgeCol}">${badgeTxt}</span></div>
+      <div class="sub">${t.sub}</div>
+      <div class="lbl">LIKELY PROBLEM AREA</div><ul>${li(t.cause)}</ul>
+      <div class="lbl">WHAT WE NEED TO DO / PREP</div><ul>${li(t.action)}</ul>
+      <h3>Symptoms Driver Reported</h3>
+      <div class="symp">${symp}</div>
+      ${notes?`<div class="symp" style="margin-top:6px;"><b>Notes:</b> ${notes}</div>`:""}
+      <div class="foot">Service software: ${t.mk.tool}. &nbsp; Refrigerant: R-134a (confirm on under-hood label). &nbsp; First-line triage only — refrigerant work requires EPA 608 certification. Confirm all specs against the OEM service manual for the VIN before repair.</div>
+    </div>`;
+
   res.style.display="block";res.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function copyText(){
